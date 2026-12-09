@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+    <!--
+        Cau hinh Connection Pool (Apache Tomcat 9 - DBCP 2) cho PostgreSQL 17.
+        LUU Y:
+        1. Copy file postgresql-42.7.4.jar vao thu muc <TOMCAT_HOME>/lib/
+        2. Neu PostgreSQL cua ban chay cong mac dinh 5432, hay doi 5433 thanh 5432 trong thuoc tinh url.
+    -->
+    <Resource name="jdbc/murach"
+              auth="Container"
+              type="javax.sql.DataSource"
+              driverClassName="org.postgresql.Driver"
+              url="jdbc:postgresql://localhost:5433/murach"
+              username="postgres"
+              password="password"
+              maxTotal="100"
+              maxIdle="30"
+              maxWaitMillis="10000" />
+</Context>
