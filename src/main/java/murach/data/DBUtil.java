@@ -1,38 +1,28 @@
 package murach.data;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.HashMap;
+import java.util.Map;
+import javax.persistence.*;
 
 public class DBUtil {
+    private static final EntityManagerFactory emf = createEntityManagerFactory();
 
-    public static void closeStatement(Statement s) {
-        try {
-            if (s != null) {
-                s.close();
-            }
-        } catch (SQLException e) {
-            System.out.println(e);
+    private static EntityManagerFactory createEntityManagerFactory() {
+        Map<String, Object> properties = new HashMap<>();
+        addProperty(properties, "javax.persistence.jdbc.url", "DB_URL");
+        addProperty(properties, "javax.persistence.jdbc.user", "DB_USER");
+        addProperty(properties, "javax.persistence.jdbc.password", "DB_PASSWORD");
+        return Persistence.createEntityManagerFactory("emailListPU", properties);
+    }
+
+    private static void addProperty(Map<String, Object> properties, String key, String environmentVariable) {
+        String value = System.getenv(environmentVariable);
+        if (value != null && !value.trim().isEmpty()) {
+            properties.put(key, value);
         }
     }
 
-    public static void closePreparedStatement(Statement ps) {
-        try {
-            if (ps != null) {
-                ps.close();
-            }
-        } catch (SQLException e) {
-            System.out.println(e);
-        }
-    }
-
-    public static void closeResultSet(ResultSet rs) {
-        try {
-            if (rs != null) {
-                rs.close();
-            }
-        } catch (SQLException e) {
-            System.out.println(e);
-        }
+    public static EntityManagerFactory getEmFactory() {
+        return emf;
     }
 }

@@ -26,14 +26,18 @@
             <version>4.0.1</version>
             <scope>provided</scope>
         </dependency>
-
+        <!-- JPA Provider: EclipseLink -->
+        <dependency>
+            <groupId>org.eclipse.persistence</groupId>
+            <artifactId>eclipselink</artifactId>
+            <version>2.7.16</version>
+        </dependency>
         <!-- JSTL 1.2 cho JSP -->
         <dependency>
             <groupId>javax.servlet</groupId>
             <artifactId>jstl</artifactId>
             <version>1.2</version>
         </dependency>
-
         <!-- PostgreSQL JDBC Driver cho PostgreSQL 17 -->
         <dependency>
             <groupId>org.postgresql</groupId>
