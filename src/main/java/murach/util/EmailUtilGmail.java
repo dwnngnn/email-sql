@@ -14,9 +14,9 @@ import javax.mail.internet.*;
 import murach.business.Email;
 
 public class EmailUtilGmail {
-    private static final URI BREVO_API_URI = URI.create("https://api.brevo.com/v3/smtp/email");
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
     public static void sendMail(String to, String from, String subject, String body,
@@ -25,67 +25,52 @@ public class EmailUtilGmail {
     }
 
     private static void sendMail(Email email) throws MessagingException {
-        String brevoApiKey = optionalEnvironmentVariable("BREVO_API_KEY");
-        if (brevoApiKey != null) {
-            sendViaBrevoApi(email, brevoApiKey);
+        String webhookUrl = getEnv("GMAIL_WEBHOOK_URL");
+        if (webhookUrl != null) {
+            sendViaAppsScript(email, webhookUrl);
             return;
         }
         sendViaGmailSmtp(email);
     }
 
-    private static void sendViaBrevoApi(Email email, String apiKey) throws MessagingException {
-        String sender = email.getFrom();
-        if (sender == null || sender.trim().isEmpty()) {
-            sender = optionalEnvironmentVariable("BREVO_SENDER_EMAIL");
-        }
-        if (sender == null) {
-            sender = optionalEnvironmentVariable("GMAIL_USERNAME");
-        }
-        if (sender == null) {
-            throw new MessagingException(
-                    "Missing required environment variable: BREVO_SENDER_EMAIL (or GMAIL_USERNAME)");
-        }
-        sender = sender.trim();
-
+    private static void sendViaAppsScript(Email email, String webhookUrl) throws MessagingException {
         String to = email.getTo() == null ? "" : email.getTo().trim();
-        new InternetAddress(sender, true).validate();
         new InternetAddress(to, true).validate();
 
-        String contentField = email.isBodyIsHTML() ? "htmlContent" : "textContent";
+        String secret = getEnv("GMAIL_WEBHOOK_SECRET");
         String payload = "{"
-                + "\"sender\":{\"email\":\"" + escapeJson(sender) + "\"},"
-                + "\"to\":[{\"email\":\"" + escapeJson(to) + "\"}],"
+                + "\"secret\":\"" + escapeJson(secret) + "\","
+                + "\"to\":\"" + escapeJson(to) + "\","
                 + "\"subject\":\"" + escapeJson(email.getSubject()) + "\","
-                + "\"" + contentField + "\":\"" + escapeJson(email.getBody()) + "\""
+                + "\"body\":\"" + escapeJson(email.getBody()) + "\","
+                + "\"isHtml\":" + email.isBodyIsHTML()
                 + "}";
 
-        HttpRequest request = HttpRequest.newBuilder(BREVO_API_URI)
+        HttpRequest request = HttpRequest.newBuilder(URI.create(webhookUrl))
                 .timeout(Duration.ofSeconds(15))
-                .header("accept", "application/json")
-                .header("content-type", "application/json; charset=UTF-8")
-                .header("api-key", apiKey)
+                .header("Content-Type", "application/json; charset=UTF-8")
                 .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
                 .build();
 
         try {
-            HttpResponse<String> response = HTTP_CLIENT.send(
+            HttpResponse<String> res = HTTP_CLIENT.send(
                     request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            int status = response.statusCode();
-            if (status < 200 || status >= 300) {
+            String body = res.body() == null ? "" : res.body().trim();
+            if (res.statusCode() < 200 || res.statusCode() >= 300 || !"OK".equals(body)) {
                 throw new MessagingException(
-                        "Brevo API error (HTTP " + status + "): " + response.body());
+                        "Apps Script error (HTTP " + res.statusCode() + "): " + body);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new MessagingException("Interrupted while sending email via Brevo API.", e);
+            throw new MessagingException("Interrupted while calling Gmail webhook.", e);
         } catch (IOException e) {
-            throw new MessagingException("I/O error while sending email via Brevo API.", e);
+            throw new MessagingException("I/O error while calling Gmail webhook.", e);
         }
     }
 
     private static void sendViaGmailSmtp(Email email) throws MessagingException {
-        String username = requiredEnvironmentVariable("GMAIL_USERNAME");
-        String password = requiredEnvironmentVariable("GMAIL_APP_PASSWORD").replace(" ", "");
+        String username = requireEnv("GMAIL_USERNAME");
+        String password = requireEnv("GMAIL_APP_PASSWORD").replace(" ", "");
 
         Properties props = new Properties();
         props.put("mail.transport.protocol", "smtp");
@@ -110,10 +95,9 @@ public class EmailUtilGmail {
         if (sender == null || sender.trim().isEmpty()) {
             sender = username;
         }
-        sender = sender.trim();
 
         MimeMessage message = new MimeMessage(session);
-        message.setFrom(new InternetAddress(sender, true));
+        message.setFrom(new InternetAddress(sender.trim(), true));
         message.setRecipient(Message.RecipientType.TO,
                 new InternetAddress(email.getTo(), true));
         message.setSubject(email.getSubject(), StandardCharsets.UTF_8.name());
@@ -126,16 +110,13 @@ public class EmailUtilGmail {
         Transport.send(message);
     }
 
-    private static String optionalEnvironmentVariable(String name) {
+    private static String getEnv(String name) {
         String value = System.getenv(name);
-        if (value == null || value.trim().isEmpty()) {
-            return null;
-        }
-        return value.trim();
+        return (value == null || value.trim().isEmpty()) ? null : value.trim();
     }
 
-    private static String requiredEnvironmentVariable(String name) throws MessagingException {
-        String value = optionalEnvironmentVariable(name);
+    private static String requireEnv(String name) throws MessagingException {
+        String value = getEnv(name);
         if (value == null) {
             throw new MessagingException("Missing required environment variable: " + name);
         }
@@ -150,27 +131,11 @@ public class EmailUtilGmail {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             switch (c) {
-                case '"':
-                    sb.append("\\\"");
-                    break;
-                case '\\':
-                    sb.append("\\\\");
-                    break;
-                case '\b':
-                    sb.append("\\b");
-                    break;
-                case '\f':
-                    sb.append("\\f");
-                    break;
-                case '\n':
-                    sb.append("\\n");
-                    break;
-                case '\r':
-                    sb.append("\\r");
-                    break;
-                case '\t':
-                    sb.append("\\t");
-                    break;
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
                 default:
                     if (c < 0x20) {
                         sb.append(String.format("\\u%04x", (int) c));
