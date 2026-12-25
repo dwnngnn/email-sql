@@ -10,6 +10,10 @@
 <body>
     <h1>Thanks for joining our email list</h1>
 
+    <c:if test="${not empty emailStatus}">
+        <p class="email-status"><c:out value="${emailStatus}"/></p>
+    </c:if>
+
     <p>Here is the information that you entered:</p>
 
     <label>Email:</label>

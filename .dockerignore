@@ -1,25 +1,3 @@
-# Build output
 target/
-*.war
-*.jar
-*.class
-
-# Git & IDE
 .git/
-.gitignore
-.vscode/
-.idea/
-*.iml
-.classpath
-.project
-.settings/
-
-# Docs & SQL
-*.md
-sql/
-
-# OS & Logs
-.DS_Store
-Thumbs.db
-*.log
-.env
+.github/

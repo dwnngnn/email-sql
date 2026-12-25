@@ -4,7 +4,7 @@ import javax.persistence.*;
 
 import murach.business.User;
 
-public class UserDB {
+public class UserDB {    
     // Thêm User mới vào cơ sở dữ liệu
     public static void insert(User user) {
         EntityManager em = DBUtil.getEmFactory().createEntityManager();
@@ -59,7 +59,7 @@ public class UserDB {
         }
     }
 
-
+    
     // Tìm kiếm User theo email
     public static User selectUser(String email) {
         EntityManager em = DBUtil.getEmFactory().createEntityManager();

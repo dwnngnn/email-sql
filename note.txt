@@ -1,0 +1,3 @@
+.\run-tomcat-with-gmail.ps1
+Sau đó nhập mail sender là mail mình gửi đi và app password
+Tự tạo app password trên gmail thật

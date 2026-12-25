@@ -1,54 +1,58 @@
 package murach.email;
 
-import java.io.*;
-import javax.servlet.*;
+import java.io.IOException;
+import javax.mail.MessagingException;
+import javax.mail.internet.*;
+import javax.servlet.ServletException;
 import javax.servlet.http.*;
 
 import murach.business.User;
-import murach.data.UserDB;
+import murach.util.EmailUtilGmail;
+
 public class EmailListServlet extends HttpServlet {
 
     @Override
-    protected void doPost(HttpServletRequest request,
-            HttpServletResponse response)
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         response.setContentType("text/html; charset=UTF-8");
 
         String url = "/index.jsp";
         String action = request.getParameter("action");
-        if (action == null) {
-            action = "join";
-        }
-        if (action.equals("join")) {
-            url = "/index.jsp";
-        } else if (action.equals("add")) {
-            String firstName = request.getParameter("firstName");
-            String lastName = request.getParameter("lastName");
-            String email = request.getParameter("email");
-
-            firstName = (firstName == null) ? "" : firstName.trim();
-            lastName = (lastName == null) ? "" : lastName.trim();
-            email = (email == null) ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("add".equals(action)) {
+            String firstName = trimToEmpty(request.getParameter("firstName"));
+            String lastName = trimToEmpty(request.getParameter("lastName"));
+            String email = trimToEmpty(request.getParameter("email"))
+                    .toLowerCase(java.util.Locale.ROOT);
             User user = new User(null, firstName, lastName, email);
+            String message = "";
 
-            String duplicateMessage = "This email address already exists.<br>"
-                    + "Please enter another email address.";
-            String message;
             if (firstName.isEmpty() || lastName.isEmpty() || email.isEmpty()) {
                 message = "Please fill out all three text boxes.";
-                url = "/index.jsp";
-            } else if (UserDB.emailExists(user.getEmail())) {
-                message = duplicateMessage;
-                url = "/index.jsp";
+            } else if (!isValidEmail(email)) {
+                message = "Please enter a valid email address.";
             } else {
                 try {
-                    UserDB.insert(user);
-                    message = "";
                     url = "/thanks.jsp";
-                } catch (Exception e) {
-                    message = "Unable to save your information. Please try again later.";
-                    url = "/index.jsp";
+
+                    String subject = "Welcome to our email list!";
+                    String body = "Dear " + firstName + ",\n\n"
+                            + "Thank you for joining our email list. "
+                            + "We'll make sure to send you announcements "
+                            + "about new products and promotions.\n\n"
+                            + "Have a great day and thanks again!\n";
+                    try {
+                        EmailUtilGmail.sendMail(email, null, subject, body, false);
+                        request.setAttribute("emailStatus",
+                                "Your confirmation email was sent successfully.");
+                    } catch (MessagingException e) {
+                        this.log("Confirmation email could not be sent.", e);
+                        request.setAttribute("emailStatus",
+                                "Your confirmation email could not be sent. Please check the mail server configuration and try again.");
+                    }
+                } catch (RuntimeException e) {
+                    this.log("Unable to prepare confirmation email.", e);
+                    message = "Unable to send your email. Please try again later.";
                 }
             }
 
@@ -61,13 +65,25 @@ public class EmailListServlet extends HttpServlet {
                 .forward(request, response);
     }
 
+    private static String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static boolean isValidEmail(String email) {
+        try {
+            InternetAddress address = new InternetAddress(email, true);
+            address.validate();
+            return true;
+        } catch (AddressException e) {
+            return false;
+        }
+    }
+
     @Override
-    protected void doGet(HttpServletRequest request,
-            HttpServletResponse response)
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         getServletContext()
                 .getRequestDispatcher("/index.jsp")
                 .forward(request, response);
     }
-
 }
